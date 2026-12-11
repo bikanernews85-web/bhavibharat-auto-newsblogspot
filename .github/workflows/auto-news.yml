@@ -16,7 +16,7 @@ concurrency:
 jobs:
   publish-news:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
 
     env:
       OLLAMA_MODELS: /home/runner/.ollama/models
@@ -32,13 +32,16 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python Libraries
+      - name: Install Libraries and Hindi Font
         run: |
-          pip install requests beautifulsoup4
+          pip install requests beautifulsoup4 pillow
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+          git config user.name "Bhavi Bharat News Bot"
+          git config user.email "bhavibharat-bot@users.noreply.github.com"
 
       - name: Verify Python Code
-        run: |
-          python -m py_compile bot.py
+        run: python -m py_compile bot.py
 
       - name: Install Ollama
         run: |
@@ -51,12 +54,10 @@ jobs:
           path: /home/runner/.ollama/models
           key: ollama-qwen25-3b-v1
 
-      - name: Start Ollama AI
+      - name: Start Ollama
         run: |
           sudo systemctl stop ollama || true
-
           mkdir -p "$OLLAMA_MODELS"
-
           nohup ollama serve > /tmp/ollama.log 2>&1 &
 
           for i in $(seq 1 30); do
@@ -70,8 +71,7 @@ jobs:
           exit 1
 
       - name: Download Qwen 3B Model
-        run: |
-          ollama pull qwen2.5:3b
+        run: ollama pull qwen2.5:3b
 
       - name: Save AI Model Cache
         if: steps.model-cache.outputs.cache-hit != 'true'
@@ -86,17 +86,12 @@ jobs:
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
-        run: |
-          python -u bot.py
+        run: python -u bot.py
 
       - name: Save History and Keepalive
         if: always()
         run: |
           date -u > keepalive.txt
-
-          git config user.name "Bhavi Bharat News Bot"
-          git config user.email "bhavibharat-bot@users.noreply.github.com"
-
           git add keepalive.txt
 
           if [ -f posted_urls.json ]; then
@@ -104,6 +99,6 @@ jobs:
           fi
 
           if ! git diff --staged --quiet; then
-            git commit -m "AI News History and Keepalive"
+            git commit -m "News History and Keepalive"
             git push
           fi
