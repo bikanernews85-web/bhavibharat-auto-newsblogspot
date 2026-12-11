@@ -1,0 +1,55 @@
+name: Bhavi Bharat Auto Hindi News
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bhavibharat-auto-news
+  cancel-in-progress: false
+
+jobs:
+  publish-news:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install libraries
+        run: pip install requests beautifulsoup4
+
+      - name: Verify Python
+        run: python -m py_compile bot.py
+
+      - name: Publish Bhavi Bharat News
+        env:
+          BLOG_ID: ${{ secrets.BLOG_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: python bot.py
+
+      - name: Save History and Keepalive
+        if: always()
+        run: |
+          date -u > keepalive.txt
+          git config user.name "Bhavi Bharat News Bot"
+          git config user.email "bhavibharat-bot@users.noreply.github.com"
+          git add keepalive.txt
+          if [ -f posted_urls.json ]; then
+            git add posted_urls.json
+          fi
+          if ! git diff --staged --quiet; then
+            git commit -m "Auto News History and Keepalive"
+            git push
+          fi
