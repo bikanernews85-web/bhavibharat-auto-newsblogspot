@@ -1,4 +1,5 @@
 import os
+import io
 import json
 import re
 import time
@@ -8,7 +9,7 @@ import textwrap
 import xml.etree.ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 
 def d(b64_str):
     return base64.b64decode(b64_str).decode("utf-8")
@@ -20,27 +21,59 @@ HINDI_FONT_URL = d("aHR0cHM6Ly9naXRodWIuY29tL2dvb2dsZWZvbnRzL25vdG8tZm9udHMvcmF3
 ENG_FONT_URL = d("aHR0cHM6Ly9naXRodWIuY29tL2dvb2dsZWZvbnRzL25vdG8tZm9udHMvcmF3L21haW4vaGludGVkL3R0Zi9Ob3RvU2Fucy9Ob3RvU2Fucy1Cb2xkLnR0Zg==")
 RAW_GH_BASE = d("aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tLw==")
 
+# Your official Bhavi-Bharat News Header Logo
+SITE_LOGO_URL = d("aHR0cHM6Ly9ibG9nZ2VyLmdvb2dsZXVzZXJjb250ZW50LmNvbS9pbWcvYi9SMjl2WjI5c2FMOVZkbFpoWjJWbGJreHNZVFF5T0Mxd1gydFZXV1ZIVlRVMU9WQklPWWhIVmxNNFFWUm5ZVmhaV0hWblpWTjFkRk5oTmtZNFV6Z3dTMGhWVm5KNFMwVTBTRlpOZVVGMllYaFhlRWxTUldkdGJuTXlOMWhPU0daT1V6bHBiV1J2YVdka1FWQnVXVnBoTFZRNWNHOUJkbTVrZDFoNGFWaGFlbGgzV1Y5aldVcG9SMDFDYjJweldHSlVNVkIzYlhVeWQxSTFVa0J1WlhSU2VWRlVNemhsTlZVOXMvczY4OC9VbnRpdGxlZCUyMGRlc2lnbiUyMCg5MikucG5n")
+
+# Royalty-free Pexels background photos per category for variety
+BG_PHOTOS = {
+    "राजनीति": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMTQ4NTY1Ny9wZXhlbHMtcGhvdG8tMTQ4NTY1Ny5qcGVnP2F1dG89Y29tcHJlc3MmY3M9dGlueXNyZ2Imdz0xMjAw"),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMjc3NDU1Ni9wZXhlbHMtcGhvdG8tMjc3NDU1Ni5qcGVnP2F1dG89Y29tcHJlc3MmY3M9dGlueXNyZ2Imdz0xMjAw")
+    ],
+    "सेना": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMTYzNDQwL3BleGVscy1waG90by0xNjM0NDAuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA=="),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvNzY5NjkvcGV4ZWxzLXBob3RvLTc2OTY5LmpwZWc/YXV0bz1jb21wcmVzcyZjcz10aW55c3JnYiZ3PTEyMDA=")
+    ],
+    "किसान": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMjE2NTY4OC9wZXhlbHMtcGhvdG8tMjE2NTY4OC5qcGVnP2F1dG89Y29tcHJlc3MmY3M9dGlueXNyZ2Imdz0xMjAw"),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvOTc0MzE0L3BleGVscy1waG90by05NzQzMTQuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA==")
+    ],
+    "स्वास्थ्य": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvNDA1NjgvcGV4ZWxzLXBob3RvLTQwNTY4LmpwZWc/YXV0bz1jb21wcmVzcyZjcz10aW55c3JnYiZ3PTEyMDA="),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMzU2MDQwL3BleGVscy1waG90by0zNTYwNDAuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA==")
+    ],
+    "बिजनेस": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMjEwNjAwL3BleGVscy1waG90by0yMTA2MDAuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA=="),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvNTM0MjE2L3BleGVscy1waG90by01MzQyMTYuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA==")
+    ],
+    "default": [
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvNTE4NTQzL3BleGVscy1waG90by01MTg1NDMuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA=="),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMzM4NTA0L3BleGVscy1waG90by0zMzg1MDQuanBlZz9hdXRvPWNvbXByZXNzJmNzPXRpbnlzcmdiJnc9MTIwMA=="),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMTAwNTQ1Ni9wZXhlbHMtcGhvdG8tMTAwNTQ1Ni5qcGVnP2F1dG89Y29tcHJlc3MmY3M9dGlueXNyZ2Imdz0xMjAw"),
+        d("aHR0cHM6Ly9pbWFnZXMucGV4ZWxzLmNvbS9waG90b3MvMzU4NjkyMi9wZXhlbHMtcGhvdG8tMzU4NjkyMi5qcGVnP2F1dG89Y29tcHJlc3MmY3M9dGlueXNyZ2Imdz0xMjAw")
+    ]
+}
+
 LANG_PATTERN = r'[\u0900-\u097F]'
 HISTORY_FILE = "posted_urls.json"
 HINDI_FONT = "NotoSansDevanagari-Bold.ttf"
 ENG_FONT = "NotoSans-Bold.ttf"
+LOGO_FILE = "site_logo.png"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "hi,en-US;q=0.9,en;q=0.8"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-def ensure_fonts():
-    for path, url in [(HINDI_FONT, HINDI_FONT_URL), (ENG_FONT, ENG_FONT_URL)]:
+def ensure_assets():
+    for path, url in [(HINDI_FONT, HINDI_FONT_URL), (ENG_FONT, ENG_FONT_URL), (LOGO_FILE, SITE_LOGO_URL)]:
         if not os.path.exists(path):
             try:
-                r = requests.get(url, timeout=25)
+                r = requests.get(url, headers=HEADERS, timeout=25)
                 if r.status_code == 200:
                     with open(path, "wb") as f:
                         f.write(r.content)
             except Exception as e:
-                print(f"Font download note: {e}")
+                print(f"Asset download note ({path}): {e}")
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -88,65 +121,104 @@ def detect_theme_labels(title, body):
                 labels.append(label)
                 break
     return list(dict.fromkeys(labels))[:6]
+def make_short_headline(title):
+    clean = re.sub(r'[^\w\s\u0900-\u097F.,?!:;()-]', '', title).strip()
+    if len(clean) <= 68:
+        return clean
+    return clean[:65].rsplit(" ", 1)[0] + "..."
 
 def create_and_push_thumbnail(title, category_tag):
-    ensure_fonts()
+    ensure_assets()
     os.makedirs("thumbs", exist_ok=True)
     filename = f"thumb_{int(time.time())}.jpg"
     filepath = os.path.join("thumbs", filename)
 
     width, height = 1200, 675
-    palettes = [
-        ((140, 1, 14), (45, 5, 12)),
-        ((120, 10, 25), (20, 24, 48)),
-        ((150, 15, 20), (35, 15, 20))
-    ]
-    c1, c2 = random.choice(palettes)
-    img = Image.new("RGB", (width, height), c1)
-    draw = ImageDraw.Draw(img)
-    for y in range(height):
-        ratio = y / height
-        r = int(c1[0] * (1 - ratio) + c2[0] * ratio)
-        g = int(c1[1] * (1 - ratio) + c2[1] * ratio)
-        b = int(c1[2] * (1 - ratio) + c2[2] * ratio)
-        draw.line([(0, y), (width, y)], fill=(r, g, b))
+    cat_key = category_tag if category_tag in BG_PHOTOS else "default"
+    bg_url = random.choice(BG_PHOTOS[cat_key])
 
-    draw.rectangle([25, 25, width - 25, height - 25], outline=(255, 215, 0), width=3)
-    draw.rectangle([55, 55, 420, 118], fill=(255, 255, 255))
-    draw.rectangle([440, 55, 760, 118], fill=(255, 193, 7))
+    # Load royalty-free background photo and apply dark tinted overlay
+    base_img = None
+    try:
+        bg_res = requests.get(bg_url, headers=HEADERS, timeout=20)
+        if bg_res.status_code == 200:
+            base_img = Image.open(io.BytesIO(bg_res.content)).convert("RGB").resize((width, height))
+            base_img = ImageEnhance.Brightness(base_img).enhance(0.45)
+    except Exception:
+        base_img = None
+
+    # Randomize accent themes so every thumbnail looks fresh and unique
+    themes = [
+        {"overlay": (90, 5, 15, 165), "badge": (255, 193, 7), "badge_txt": (20, 20, 20), "border": (255, 215, 0)},
+        {"overlay": (15, 25, 65, 175), "badge": (220, 38, 38), "badge_txt": (255, 255, 255), "border": (255, 255, 255)},
+        {"overlay": (45, 10, 20, 175), "badge": (140, 1, 14), "badge_txt": (255, 255, 255), "border": (255, 193, 7)}
+    ]
+    theme = random.choice(themes)
+
+    if base_img is None:
+        base_img = Image.new("RGB", (width, height), (theme["overlay"][0], theme["overlay"][1], theme["overlay"][2]))
+
+    overlay_layer = Image.new("RGBA", (width, height), theme["overlay"])
+    combined = Image.alpha_composite(base_img.convert("RGBA"), overlay_layer).convert("RGB")
+    draw = ImageDraw.Draw(combined)
+
+    # Outer frame & top header bar
+    draw.rectangle([20, 20, width - 20, height - 20], outline=theme["border"], width=4)
+
+    # Paste your real website header logo at top-left inside a crisp white pill
+    draw.rounded_rectangle([45, 42, 345, 122], radius=12, fill=(255, 255, 255))
+    if os.path.exists(LOGO_FILE):
+        try:
+            logo = Image.open(LOGO_FILE).convert("RGBA")
+            logo.thumbnail((275, 68), Image.Resampling.LANCZOS)
+            lx = 45 + (300 - logo.width) // 2
+            ly = 42 + (80 - logo.height) // 2
+            combined.paste(logo, (lx, ly), logo)
+        except Exception as e:
+            print(f"Logo paste note: {e}")
 
     try:
-        hi_brand = ImageFont.truetype(HINDI_FONT, 30)
         hi_cat = ImageFont.truetype(HINDI_FONT, 28)
-        hi_title = ImageFont.truetype(HINDI_FONT, 48)
+        hi_title = ImageFont.truetype(HINDI_FONT, 54)
         en_footer = ImageFont.truetype(ENG_FONT, 24)
         hi_footer = ImageFont.truetype(HINDI_FONT, 24)
     except Exception:
-        hi_brand = hi_cat = hi_title = en_footer = hi_footer = ImageFont.load_default()
+        hi_cat = hi_title = en_footer = hi_footer = ImageFont.load_default()
 
-    # Pure Hindi text with Hindi font (no boxes)
-    draw.text((80, 66), "भावी भारत न्यूज़", fill=(140, 1, 14), font=hi_brand)
-    draw.text((465, 66), f"ताज़ा खबर | {category_tag}", fill=(20, 20, 20), font=hi_cat)
+    # Category pill at top-right
+    draw.rounded_rectangle([850, 50, 1145, 112], radius=10, fill=theme["badge"])
+    cat_label = f"ताज़ा खबर | {category_tag}"
+    cat_bbox = draw.textbbox((0, 0), cat_label, font=hi_cat)
+    cat_w = cat_bbox[2] - cat_bbox[0]
+    draw.text((850 + (295 - cat_w) // 2, 62), cat_label, fill=theme["badge_txt"], font=hi_cat)
 
-    clean_title = re.sub(r'[^\w\s\u0900-\u097F.,?!:;()-]', '', title).strip()
-    wrapped_lines = textwrap.wrap(clean_title, width=32)[:4]
-    y_text = 175
+    # Short, punchy centered Hindi headline in the middle
+    short_title = make_short_headline(title)
+    wrapped_lines = textwrap.wrap(short_title, width=26)[:3]
+    line_height = 84
+    total_text_h = len(wrapped_lines) * line_height
+    start_y = (height - total_text_h) // 2 + 10
+
     for line in wrapped_lines:
-        draw.text((65, y_text), line, fill=(255, 255, 255), font=hi_title)
-        y_text += 82
+        bbox = draw.textbbox((0, 0), line, font=hi_title)
+        line_w = bbox[2] - bbox[0]
+        x_pos = (width - line_w) // 2
+        # Drop shadow for crystal-clear readability
+        draw.text((x_pos + 3, start_y + 3), line, fill=(0, 0, 0), font=hi_title)
+        draw.text((x_pos, start_y), line, fill=(255, 255, 255), font=hi_title)
+        start_y += line_height
 
-    # Bottom footer with separate English & Hindi fonts
-    draw.rectangle([25, height - 95, width - 25, height - 25], fill=(15, 15, 20))
-    draw.text((65, height - 74), "www.bhavibharat.net", fill=(255, 215, 0), font=en_footer)
-    draw.text((365, height - 76), "|  केवल प्रमाणित खबरें", fill=(230, 230, 230), font=hi_footer)
+    # Bottom branded bar
+    draw.rectangle([20, height - 86, width - 20, height - 20], fill=(15, 15, 20))
+    draw.text((55, height - 68), "www.bhavibharat.net", fill=(255, 215, 0), font=en_footer)
+    draw.text((355, height - 70), "|  केवल प्रमाणित और सटीक खबरें", fill=(235, 235, 235), font=hi_footer)
 
-    img.save(filepath, format="JPEG", quality=90)
+    combined.save(filepath, format="JPEG", quality=90)
 
-    # Push thumbnail immediately so Blogger gets a real HTTPS URL
     os.system('git config user.name "Bhavi Bharat News Bot"')
     os.system('git config user.email "bhavibharat-bot@https://github.com"')
     os.system(f'git add "{filepath}"')
-    os.system('git commit -m "Add generated news thumbnail"')
+    os.system('git commit -m "Add custom branded thumbnail"')
     os.system('git push')
     time.sleep(3)
 
@@ -214,7 +286,6 @@ def main():
     print("Scanning Official PIB Hindi RSS...")
     try:
         rss_items = fetch_pib_rss_and_full_text()
-        print(f"Found {len(rss_items)} PIB Hindi releases")
         for title, link in rss_items:
             if link in history or title in history:
                 continue
@@ -251,7 +322,7 @@ def main():
             token = get_access_token()
             post_url = publish_to_blogger(token, title, full_html, labels, meta_desc)
 
-            print(f"SUCCESS! Published with HTTPS Thumbnail & Full Content: {post_url}")
+            print(f"SUCCESS! Published with Real Logo & Custom Thumbnail: {post_url}")
             history.append(link)
             history.append(title)
             save_history(history)
@@ -265,4 +336,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
