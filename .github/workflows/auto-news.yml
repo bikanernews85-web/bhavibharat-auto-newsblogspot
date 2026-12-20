@@ -1,78 +1,55 @@
-name: Bhavi Bharat PIB Auto News
+name: Bhavi Bharat Copyright-Free Auto News
 
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: bhavibharat-pib-news
+  group: bhavibharat-auto-news
   cancel-in-progress: false
 
 jobs:
   publish-news:
-
     runs-on: ubuntu-latest
-    timeout-minutes: 15
 
     steps:
-
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Verify Python Syntax
+      - name: Install required libraries
         run: |
-          python -m py_compile bot.py
+          pip install requests beautifulsoup4 pillow
 
-      - name: Install Python Libraries
-        run: |
-          python -m pip install requests beautifulsoup4 pillow
-
-      - name: Install Hindi Fonts
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y fonts-noto-core
-          fc-cache -f
-
-      - name: Configure Git
-        run: |
-          git config user.name "Bhavi Bharat News Bot"
-          git config user.email "bhavibharat-bot@users.noreply.github.com"
-
-      - name: Publish Bhavi Bharat PIB News
+      - name: Run Bhavi Bharat News Bot
         env:
           BLOG_ID: ${{ secrets.BLOG_ID }}
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
         run: |
-          python -u bot.py
+          python bot.py
 
-      - name: Save History and Keepalive
+      - name: Auto Keepalive and Save History
         if: always()
         run: |
           date -u > keepalive.txt
-
           git config user.name "Bhavi Bharat News Bot"
           git config user.email "bhavibharat-bot@users.noreply.github.com"
-
           git add keepalive.txt
-
           if [ -f posted_urls.json ]; then
             git add posted_urls.json
           fi
-
           if ! git diff --staged --quiet; then
-            git commit -m "Update news history and keepalive"
+            git commit -m "Auto update news history and keepalive"
             git push
           fi
+
