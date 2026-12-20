@@ -43,7 +43,7 @@ jobs:
         run: |
           date -u > keepalive.txt
           git config user.name "Bhavi Bharat News Bot"
-          git config user.email "bhavibharat-bot@users.noreply.github.com"
+          git config user.email "bhavibharat-bot@https://github.com"
           git add keepalive.txt
           if [ -f posted_urls.json ]; then
             git add posted_urls.json
@@ -52,4 +52,3 @@ jobs:
             git commit -m "Auto update news history and keepalive"
             git push
           fi
-
