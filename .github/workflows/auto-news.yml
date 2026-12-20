@@ -1,97 +1,71 @@
-
-name: Bhavi Bharat AI Auto News
+name: Bhavi Bharat PIB Auto News
 
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: bhavibharat-ai-news
+  group: bhavibharat-pib-news
   cancel-in-progress: false
 
 jobs:
   publish-news:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
 
-    env:
-      OLLAMA_MODELS: /home/runner/.ollama/models
-      OLLAMA_NUM_PARALLEL: '1'
-      OLLAMA_MAX_LOADED_MODELS: '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
+
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Libraries and Hindi Font
+      - name: Verify Python Syntax
         run: |
-          pip install requests beautifulsoup4 pillow
-          sudo apt-get update
+          python -m py_compile bot.py
+
+      - name: Install Python Libraries
+        run: |
+          python -m pip install requests beautifulsoup4 pillow
+
+      - name: Install Hindi Fonts
+        run: |
+          sudo apt-get update -qq
           sudo apt-get install -y fonts-noto-core
+          fc-cache -f
+
+      - name: Configure Git
+        run: |
           git config user.name "Bhavi Bharat News Bot"
           git config user.email "bhavibharat-bot@users.noreply.github.com"
 
-      - name: Verify Python Code
-        run: python -m py_compile bot.py
-
-      - name: Install Ollama
-        run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-
-      - name: Restore AI Model Cache
-        id: model-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/.ollama/models
-          key: ollama-qwen25-3b-v1
-
-      - name: Start Ollama
-        run: |
-          sudo systemctl stop ollama || true
-          mkdir -p "$OLLAMA_MODELS"
-          nohup ollama serve > /tmp/ollama.log 2>&1 &
-
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:11434/api/tags; then
-              exit 0
-            fi
-            sleep 2
-          done
-
-          cat /tmp/ollama.log
-          exit 1
-
-      - name: Download Qwen 3B Model
-        run: ollama pull qwen2.5:3b
-
-      - name: Save AI Model Cache
-        if: steps.model-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: /home/runner/.ollama/models
-          key: ollama-qwen25-3b-v1
-
-      - name: Generate and Publish Hindi News
+      - name: Publish Bhavi Bharat PIB News
         env:
           BLOG_ID: ${{ secrets.BLOG_ID }}
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
-        run: python -u bot.py
+        run: |
+          python -u bot.py
 
       - name: Save History and Keepalive
         if: always()
         run: |
           date -u > keepalive.txt
+
+          git config user.name "Bhavi Bharat News Bot"
+          git config user.email "bhavibharat-bot@users.noreply.github.com"
+
           git add keepalive.txt
 
           if [ -f posted_urls.json ]; then
@@ -99,6 +73,6 @@ jobs:
           fi
 
           if ! git diff --staged --quiet; then
-            git commit -m "News History and Keepalive"
+            git commit -m "Update news history and keepalive"
             git push
           fi
