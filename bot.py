@@ -13,12 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 def d(b64_str):
     return base64.b64decode(b64_str).decode("utf-8")
 
+# 100% Copyright-Free Govt Press Releases (PIB Hindi) prioritized first
 NEWS_SOURCES = [
-    (d("aHR0cHM6Ly9waWIuZ292LmluL2FsbFJlbGVhc2UuaHRtbD9yZWdpZD0zJmxhbmc9Mg=="), "PIB India", True),
-    (d("aHR0cHM6Ly93d3cuYW1hcnVqYWxhLmNvbS9pbmRpYS1uZXdz"), "Amar Ujala", False),
-    (d("aHR0cHM6Ly93d3cubGl2ZWhpbmR1c3Rhbi5jb20vbmF0aW9uYWwvbmV3cw=="), "Live Hindustan", False),
-    (d("aHR0cHM6Ly93d3cucGF0cmlrYS5jb20vcmFqYXN0aGFuLW5ld3Mv"), "Rajasthan Patrika", False),
-    (d("aHR0cHM6Ly93d3cuamFncmFuLmNvbS9uYXRpb25hbC1uZXdzLmh0bWw="), "Dainik Jagran", False)
+    (d("aHR0cHM6Ly9waWIuZ292LmluL2FsbFJlbGVhc2UuaHRtbD9yZWdpZD0zJmxhbmc9Mg=="), "PIB India (भारत सरकार)", True),
+    (d("aHR0cHM6Ly9waWIuZ292LmluL2luZGV4ZC5hc3B4P3JlZ2lkPTMmbGFuZz0y"), "PIB India (भारत सरकार)", True)
 ]
 
 TOKEN_ENDPOINT = d("aHR0cHM6Ly9vYXV0aDIuZ29vZ2xlYXBpcy5jb20vdG9rZW4=")
@@ -74,20 +72,16 @@ def detect_theme_labels(title, body):
     labels = ["featured", "भारत"]
     keywords = {
         "राजस्थान": ["राजस्थान", "जयपुर", "जोधपुर", "उदयपुर", "कोटा", "अजमेर"],
-        "बीकानेर": ["बीकानेर", "घड़साना", "खाजूवाला", "नोखा", "लूणकरणसर", "bikaner"],
-        "सेना": ["सेना", "आर्मी", "वायुसेना", "नौसेना", "रक्षा", "राजनाथ", "बॉर्डर", "बीएसएफ", "bsf"],
+        "बीकानेर": ["बीकानेर", "घड़साना", "खाजूवाला", "नोखा", "लूणकरणसर"],
+        "सेना": ["सेना", "आर्मी", "वायुसेना", "नौसेना", "रक्षा", "राजनाथ", "बॉर्डर", "बीएसएफ"],
         "किसान": ["किसान", "खेती", "फसल", "एमएसपी", "कृषि", "सिंचाई"],
-        "राजनीति": ["मुख्यमंत्री", "प्रधानमंत्री", "मोदी", "राहुल", "योगी", "भजनलाल", "भाजपा", "कांग्रेस", "चुनाव", "संसद"],
-        "क्राइम": ["पुलिस", "गिरफ्तार", "चोरी", "हत्या", "अपराध", "तस्करी", "हेरोइन", "हादसा"],
-        "रोजगार": ["भर्ती", "नौकरी", "वैकेंसी", "रोजगार", "चयन बोर्ड", "परिणाम"],
-        "शिक्षा": ["स्कूल", "कॉलेज", "छात्र", "परीक्षा", "शिक्षा", "यूनिवर्सिटी", "बोर्ड"],
+        "राजनीति": ["मुख्यमंत्री", "प्रधानमंत्री", "मोदी", "मंत्रिमंडल", "कैबिनेट", "संसद"],
+        "रोजगार": ["भर्ती", "नौकरी", "वैकेंसी", "रोजगार", "कौशल"],
+        "शिक्षा": ["स्कूल", "कॉलेज", "छात्र", "परीक्षा", "शिक्षा", "यूनिवर्सिटी"],
         "स्वास्थ्य": ["अस्पताल", "डॉक्टर", "स्वास्थ्य", "बीमारी", "इलाज", "मेडिकल"],
-        "खेल": ["क्रिकेट", "मैच", "टीम इंडिया", "कोहली", "रोहित", "शुभमन", "खेल", "आईपीएल"],
-        "बिजनेस": ["सोना", "चांदी", "शेयर बाजार", "बैंक", "लोन", "कारोबार", "आरबीआई"],
-        "टेक्नोलॉजी": ["मोबाइल", "स्मार्टफोन", "एआई", "इंटरनेट", "ऐप", "लॉन्च", "ड्रोन"],
-        "बिहार": ["बिहार", "पटना", "गया", "मुजफ्फरपुर"],
-        "उत्तरप्रदेश": ["उत्तर प्रदेश", "लखनऊ", "नोएडा", "वाराणसी", "कानपुर", "अयोध्या"],
-        "मध्य प्रदेश": ["मध्य प्रदेश", "भोपाल", "इंदौर", "उज्जैन"]
+        "खेल": ["क्रिकेट", "मैच", "खेल", "ओलंपिक", "खिलाड़ी"],
+        "बिजनेस": ["सोना", "चांदी", "शेयर बाजार", "बैंक", "लोन", "कारोबार", "आरबीआई", "अर्थव्यवस्था"],
+        "टेक्नोलॉजी": ["मोबाइल", "स्मार्टफोन", "एआई", "इंटरनेट", "ऐप", "लॉन्च", "ड्रोन", "डिजिटल"]
     }
     for label, words in keywords.items():
         for w in words:
@@ -95,7 +89,6 @@ def detect_theme_labels(title, body):
                 labels.append(label)
                 break
     return list(dict.fromkeys(labels))[:6]
-
 def generate_original_thumbnail(title, category_tag):
     ensure_hindi_font()
     width, height = 1200, 675
@@ -127,7 +120,7 @@ def generate_original_thumbnail(title, category_tag):
         brand_font = cat_font = title_font = footer_font = ImageFont.load_default()
 
     draw.text((75, 68), "BHAVI-BHARAT NEWS", fill=(140, 1, 14), font=brand_font)
-    draw.text((475, 68), f"BREAKING | {category_tag}", fill=(20, 20, 20), font=cat_font)
+    draw.text((475, 68), f"OFFICIAL | {category_tag}", fill=(20, 20, 20), font=cat_font)
 
     clean_title = re.sub(r'[^\w\s\u0900-\u097F.,?!:;()-]', '', title).strip()
     wrapped_lines = textwrap.wrap(clean_title, width=32)[:4]
@@ -137,14 +130,14 @@ def generate_original_thumbnail(title, category_tag):
         y_text += 82
 
     draw.rectangle([25, height - 95, width - 25, height - 25], fill=(15, 15, 20))
-    draw.text((65, height - 75), "www.bhavibharat.net  |  सत्य, विश्वसनीयता और जनहित", fill=(230, 230, 230), font=footer_font)
+    draw.text((65, height - 75), "www.bhavibharat.net  |  केवल प्रमाणित खबरें", fill=(230, 230, 230), font=footer_font)
 
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=88)
     b64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
     return f"data:image/jpeg;base64,{b64_img}"
 
-def get_article_links(section_url, is_govt):
+def get_pib_links(section_url):
     links = []
     res = requests.get(section_url, headers=HEADERS, timeout=20)
     if res.status_code != 200:
@@ -154,85 +147,32 @@ def get_article_links(section_url, is_govt):
         href = a["href"].strip()
         txt = a.get_text(" ", strip=True)
         full_url = urljoin(section_url, href)
-        if len(txt) > 20 and re.search(LANG_PATTERN, txt):
-            if is_govt and "PressReleasePage.aspx" in full_url:
+        if len(txt) > 15 and re.search(LANG_PATTERN, txt):
+            if "PressReleasePage.aspx" in full_url or "PRID=" in full_url:
                 if full_url not in links:
                     links.append(full_url)
-            elif not is_govt and any(char.isdigit() for char in full_url) and full_url.startswith("http"):
-                if not any(x in full_url.lower() for x in ["/videos/", "/web-stories/", "/photos/", "/live-tv/"]):
-                    if full_url not in links:
-                        links.append(full_url)
-    return links[:15]
+    return links[:20]
 
-def extract_article_content(article_url, is_govt):
+def extract_pib_content(article_url):
     res = requests.get(article_url, headers=HEADERS, timeout=20)
     if res.status_code != 200:
         return "", []
     soup = BeautifulSoup(res.text, "html.parser")
     title = ""
-    for tag_name in ["h1", "h2"]:
+    for tag_name in ["h2", "h1", "h3"]:
         h = soup.find(tag_name)
-        if h and re.search(LANG_PATTERN, h.get_text(strip=True)):
+        if h and len(h.get_text(strip=True)) > 15 and re.search(LANG_PATTERN, h.get_text(strip=True)):
             title = h.get_text(" ", strip=True)
             break
-    if not title:
-        og_title = soup.find("meta", property="og:title")
-        if og_title and og_title.get("content"):
-            title = og_title["content"].strip()
 
     paragraphs = []
-    junk_phrases = ["ये भी पढ़ें", "read also", "subscribe", "whatsapp", "telegram", "copyright", "विस्तार", "विज्ञापन हटाएं"]
     for p in soup.find_all("p"):
         txt = p.get_text(" ", strip=True)
-        if len(txt) > 55 and re.search(LANG_PATTERN, txt):
-            if not any(j in txt.lower() for j in junk_phrases):
-                if txt not in paragraphs:
-                    paragraphs.append(txt)
+        if len(txt) > 50 and re.search(LANG_PATTERN, txt):
+            if txt not in paragraphs:
+                paragraphs.append(txt)
 
-    if not paragraphs:
-        return title, []
-    if is_govt:
-        return title, paragraphs[:6]
-    snippet = paragraphs[0][:230].rsplit(" ", 1)[0] + "..."
-    return title, [snippet]
-
-def build_post_html(title, data_uri_img, content_list, link, source_name, is_govt, labels):
-    lt = chr(60)
-    gt = chr(62)
-    tags_line = ", ".join(labels)
-    
-    parts = [
-        f'{lt}div style="text-align:center; margin-bottom:20px;"{gt}',
-        f'{lt}img src="{data_uri_img}" alt="{title}" title="{title}" style="max-width:100%; height:auto; border-radius:8px;" /{gt}',
-        f'{lt}/div{gt}'
-    ]
-    
-    for idx, para in enumerate(content_list):
-        if idx == 0:
-            parts.append(
-                f'{lt}p style="font-size:17px; line-height:1.8; color:#222; margin-bottom:18px;"{gt}'
-                f'{lt}strong style="color:#8C010E;"{gt}भावी भारत न्यूज़:{lt}/strong{gt} {para}{lt}/p{gt}'
-            )
-        else:
-            parts.append(
-                f'{lt}p style="font-size:17px; line-height:1.8; color:#222; margin-bottom:18px;"{gt}{para}{lt}/p{gt}'
-            )
-
-    if is_govt:
-        parts.append(
-            f'{lt}div style="background:#f8f9fa; border-left:4px solid #8C010E; padding:14px; margin-top:20px; font-size:14px;"{gt}'
-            f'{lt}p style="margin:0 0 6px 0;"{gt}{lt}strong{gt}आधिकारिक स्रोत (Official Source):{lt}/strong{gt} '
-            f'{lt}a href="{link}" target="_blank" rel="nofollow noopener"{gt}प्रेस सूचना ब्यूरो (PIB), भारत सरकार{lt}/a{gt}{lt}/p{gt}'
-            f'{lt}p style="margin:0; font-size:12px; color:#666;"{gt}Tags: {tags_line}{lt}/p{gt}{lt}/div{gt}'
-        )
-    else:
-        parts.append(
-            f'{lt}div style="background:#f8f9fa; border-left:4px solid #8C010E; padding:15px; margin-top:20px;"{gt}'
-            f'{lt}p style="margin:0 0 10px 0; font-size:15px;"{gt}{lt}strong{gt}पूरी खबर पढ़ने के लिए मूल वेबसाइट पर जाएं:{lt}/strong{gt}{lt}/p{gt}'
-            f'{lt}a href="{link}" target="_blank" rel="nofollow noopener" style="display:inline-block; background:#8C010E; color:#fff; padding:10px 18px; text-decoration:none; border-radius:5px; font-weight:bold;"{gt}{source_name} पर पूरा लेख पढ़ें{lt}/a{gt}'
-            f'{lt}p style="margin:12px 0 0 0; font-size:12px; color:#666;"{gt}{lt}em{gt}नोट: यह एक समाचार सारांश है। मूल रिपोर्ट के सभी अधिकार {source_name} के पास सुरक्षित हैं। Tags: {tags_line}{lt}/em{gt}{lt}/p{gt}{lt}/div{gt}'
-        )
-    return "\n".join(parts)
+    return title, paragraphs[:7]
 
 def publish_to_blogger(token, title, html_content, labels, meta_desc):
     blog_id = os.environ["BLOG_ID"].strip()
@@ -250,40 +190,52 @@ def publish_to_blogger(token, title, html_content, labels, meta_desc):
         "customMetaData": meta_desc[:150]
     }
     res = requests.post(api_url, headers=headers, json=payload, timeout=30)
-    if res.status_code not in (200, 201):
-        print(f"BLOGGER ERROR ({res.status_code}): {res.text}")
-        res.raise_for_status()
+    res.raise_for_status()
     return res.json().get("url")
 
 def main():
     history = load_history()
     posted_something = False
-    sources = list(NEWS_SOURCES)
-    random.shuffle(sources)
 
-    for section_url, source_name, is_govt in sources:
+    for section_url, source_name, _ in NEWS_SOURCES:
         if posted_something:
             break
         print(f"Scanning: {source_name}")
         try:
-            article_links = get_article_links(section_url, is_govt)
+            article_links = get_pib_links(section_url)
+            print(f"Found {len(article_links)} official releases")
             for link in article_links:
                 if link in history:
                     continue
-                title, content_list = extract_article_content(link, is_govt)
-                if not title or not content_list or not re.search(LANG_PATTERN, title) or title in history:
+                title, content_list = extract_pib_content(link)
+                if not title or len(content_list) < 2 or title in history:
                     continue
 
                 labels = detect_theme_labels(title, " ".join(content_list))
                 primary_cat = labels[2] if len(labels) > 2 else "भारत"
                 custom_thumb = generate_original_thumbnail(title, primary_cat)
                 meta_desc = f"भावी भारत न्यूज़: {title} - {content_list[0][:100]}"
-                full_html = build_post_html(title, custom_thumb, content_list, link, source_name, is_govt, labels)
+                tags_line = ", ".join(labels)
+
+                lt, gt = chr(60), chr(62)
+                html_parts = [
+                    f'{lt}div style="text-align:center; margin-bottom:20px;"{gt}{lt}img src="{custom_thumb}" alt="{title}" style="max-width:100%; height:auto; border-radius:8px;" /{gt}{lt}/div{gt}'
+                ]
+                for idx, para in enumerate(content_list):
+                    prefix = f'{lt}strong style="color:#8C010E;"{gt}भावी भारत न्यूज़:{lt}/strong{gt} ' if idx == 0 else ''
+                    html_parts.append(f'{lt}p style="font-size:17px; line-height:1.8; color:#222; margin-bottom:18px;"{gt}{prefix}{para}{lt}/p{gt}')
+
+                html_parts.append(
+                    f'{lt}div style="background:#f8f9fa; border-left:4px solid #8C010E; padding:14px; margin-top:20px; font-size:14px;"{gt}'
+                    f'{lt}p style="margin:0 0 6px 0;"{gt}{lt}strong{gt}आधिकारिक स्रोत (Official Source):{lt}/strong{gt} {lt}a href="{link}" target="_blank" rel="nofollow noopener"{gt}प्रेस सूचना ब्यूरो (PIB), भारत सरकार{lt}/a{gt}{lt}/p{gt}'
+                    f'{lt}p style="margin:0; font-size:12px; color:#666;"{gt}Tags: {tags_line}{lt}/p{gt}{lt}/div{gt}'
+                )
+                full_html = "\n".join(html_parts)
 
                 token = get_access_token()
                 post_url = publish_to_blogger(token, title, full_html, labels, meta_desc)
 
-                print(f"SUCCESS! Published post from {source_name}: {post_url}")
+                print(f"SUCCESS! Published 100% Copyright-Free Govt News: {post_url}")
                 history.append(link)
                 history.append(title)
                 save_history(history)
@@ -293,7 +245,7 @@ def main():
             print(f"Error ({source_name}): {e}")
 
     if not posted_something:
-        print("No new valid article posted in this run.")
+        print("No new valid release posted in this run.")
 
 if __name__ == "__main__":
     main()
