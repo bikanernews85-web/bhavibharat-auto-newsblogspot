@@ -4,7 +4,6 @@ import json
 import time
 import subprocess
 import requests
-import xml.etree.ElementTree as ET
 
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -16,42 +15,86 @@ from PIL import Image, ImageDraw, ImageFont
 
 IST = ZoneInfo("Asia/Kolkata")
 
-RSS = (
-    "https://pib.gov.in/RssMain.aspx?"
-    "ModId=6&Lang=2&Regid=3"
-)
-
 H = Path("posted_urls.json")
 
 S = requests.Session()
 
-S.headers["User-Agent"] = (
-    "BhaviBharatNews/6.0 "
-    "(+https://www.bhavibharat.net/)"
-)
+S.headers.update({
+    "User-Agent": (
+        "BhaviBharatNews/6.0 "
+        "(+https://www.bhavibharat.net/)"
+    ),
+    "Accept-Language": "hi,en;q=0.8"
+})
+
+PAGES = [
+    "https://www.pib.gov.in/indexd.aspx?lang=2&reg=3",
+    "https://www.pib.gov.in/AllRelease.aspx?lang=2&reg=3",
+    "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3"
+]
 
 
 def get(url):
-    r = S.get(url, timeout=18)
-    r.raise_for_status()
-    return r.content
 
+    response = S.get(url, timeout=18)
+
+    response.raise_for_status()
+
+    return response.content
+
+
+# Multiple official PIB listing pages
 
 def latest():
 
-    root = ET.fromstring(get(RSS))
+    seen = set()
 
-    for item in root.findall(".//item"):
+    for url in PAGES:
 
-        m = re.search(
-            r"PRID=(\d+)",
-            item.findtext("link", ""),
-            re.I
+        try:
+
+            print("Checking PIB listing:", url)
+
+            raw = get(url).decode(
+                "utf-8-sig", "replace"
+            )
+
+        except requests.RequestException as err:
+
+            print("Listing unavailable:", err)
+
+            continue
+
+        ids = set(
+            re.findall(
+                r"\bPRID=(\d{5,10})\b",
+                raw,
+                re.I
+            )
         )
 
-        if m:
-            yield m[1]
+        print("News IDs found:", len(ids))
 
+        fresh = sorted(
+            ids - seen,
+            key=int,
+            reverse=True
+        )
+
+        for pid in fresh[:16]:
+
+            seen.add(pid)
+
+            yield pid
+
+    if not seen:
+
+        raise RuntimeError(
+            "All PIB listings unavailable or empty"
+        )
+
+
+# Read Hindi news
 
 def read(pid):
 
@@ -80,9 +123,14 @@ def read(pid):
     )
 
     if not (title and stamp and body):
-        raise ValueError("PIB page layout missing")
 
-    title = " ".join(title.stripped_strings)
+        raise ValueError(
+            "PIB article layout missing"
+        )
+
+    title = " ".join(
+        title.stripped_strings
+    )
 
     m = re.search(
         r"(\d{1,2} [A-Z]{3} \d{4} \d{1,2}:\d\d)"
@@ -90,29 +138,37 @@ def read(pid):
         " ".join(stamp.text.upper().split())
     )
 
-    if not m or not re.search("[क-ह]", title):
-        raise ValueError("Hindi title or date missing")
+    if not m or not re.search(
+        r"[\u0900-\u097F]", title
+    ):
+
+        raise ValueError(
+            "Hindi title or date missing"
+        )
 
     dt = datetime.strptime(
         "".join(m.groups()),
         "%d %b %Y %I:%M%p"
     ).replace(tzinfo=IST)
 
-    # Only last 12 hours
+    age = datetime.now(IST) - dt
 
-    if not timedelta(0) <= (
-        datetime.now(IST) - dt
-    ) <= timedelta(hours=12):
+    if not timedelta(0) <= age <= timedelta(
+        hours=12
+    ):
+
+        print("Skipped: older than 12 hours")
+
         return None
-
-    # Skip complex or unsupported releases
 
     if body.select_one(
-        "table, iframe, video, blockquote, .twitter-tweet"
+        "table, iframe, video, "
+        "blockquote, .twitter-tweet"
     ):
-        return None
 
-    # Skip identifiable third-party material
+        print("Skipped: complex release")
+
+        return None
 
     if re.search(
         r"©|copyright|third.party|courtesy|"
@@ -120,15 +176,19 @@ def read(pid):
         body.text,
         re.I
     ):
+
+        print("Skipped: possible third-party material")
+
         return None
 
     photo = ""
 
-    # Only explicitly PIB-credited photographs
+    # Explicitly PIB-credited photographs
 
     for fig in body.select("figure"):
 
         cap = fig.find("figcaption")
+
         img = fig.select_one("img[src]")
 
         if cap and img and re.fullmatch(
@@ -139,19 +199,26 @@ def read(pid):
         ):
 
             src = urljoin(url, img["src"])
-            u = urlsplit(src)
 
-            if u.scheme == "https" and u.hostname in (
-                "pib.gov.in",
-                "www.pib.gov.in",
-                "static.pib.gov.in"
+            parsed = urlsplit(src)
+
+            if (
+                parsed.scheme == "https"
+                and parsed.hostname in (
+                    "pib.gov.in",
+                    "www.pib.gov.in",
+                    "static.pib.gov.in"
+                )
             ):
+
                 photo = src
+
                 break
 
     for tag in body.select(
         "figure,script,style,noscript"
     ):
+
         tag.decompose()
 
     parts = []
@@ -163,33 +230,45 @@ def read(pid):
         if tag.find_parent(["p", "li"]):
             continue
 
-        text = tag.get_text(" ", strip=True)
+        text = tag.get_text(
+            " ", strip=True
+        )
 
         if text and not re.fullmatch(
             r"[\s*–\-]+", text
         ):
+
             parts.append(text)
 
     if len(" ".join(parts)) < 300:
+
+        print("Skipped: insufficient text")
+
         return None
 
     return title, dt, url, parts, photo
 
 
+# Automatic category detection
+
 def category(title):
 
     rules = {
-        "खेल": "खेल|क्रिकेट|खिलाड़ी",
-        "कृषि": "किसान|कृषि|फसल",
-        "शिक्षा": "शिक्षा|छात्र|विश्वविद्यालय",
-        "स्वास्थ्य": "स्वास्थ्य|अस्पताल|चिकित्सा",
-        "बिजनेस": "व्यापार|बजट|बैंक|अर्थव्यवस्था",
-        "टेक्नोलॉजी": "डिजिटल|तकनीक|विज्ञान",
-        "रेलवे": "रेलवे|ट्रेन",
+        "खेल": "खेल|क्रिकेट|खिलाड़ी|ओलंपिक",
+        "कृषि": "किसान|कृषि|फसल|खेती",
+        "शिक्षा": "शिक्षा|छात्र|विश्वविद्यालय|विद्यालय",
+        "स्वास्थ्य": "स्वास्थ्य|अस्पताल|चिकित्सा|फार्मा",
+        "बिजनेस": "व्यापार|बजट|बैंक|अर्थव्यवस्था|उद्योग",
+        "टेक्नोलॉजी": "डिजिटल|तकनीक|विज्ञान|प्रौद्योगिकी",
+        "रेलवे": "रेलवे|ट्रेन|रेलमार्ग",
         "राजनीति": "संसद|चुनाव|राजनीतिक",
-        "रक्षा": "रक्षा|सेना",
-        "मनोरंजन": "फिल्म|सिनेमा",
-        "मौसम": "मौसम|वर्षा"
+        "रक्षा": "रक्षा|सेना|नौसेना|वायुसेना",
+        "मनोरंजन": "फिल्म|सिनेमा|महोत्सव",
+        "मौसम": "मौसम|वर्षा|बारिश|मानसून",
+        "रोजगार": "रोजगार|भर्ती|नौकरी",
+        "देश-दुनिया": "अंतरराष्ट्रीय|विदेश|द्विपक्षीय",
+        "पर्यावरण": "पर्यावरण|जलवायु|प्रदूषण",
+        "सरकारी योजना": "योजना|सब्सिडी|लाभार्थी"
     }
 
     return next(
@@ -201,7 +280,7 @@ def category(title):
     )
 
 
-# Original Hindi News Thumbnail Generator
+# Automatic original Hindi thumbnail
 
 def poster(pid, title, cat):
 
@@ -276,6 +355,7 @@ def poster(pid, title, cat):
                 for x in lines
             )
         ):
+
             break
 
     else:
@@ -305,6 +385,8 @@ def poster(pid, title, cat):
     return str(path)
 
 
+# GitHub image upload
+
 def git(*args):
 
     return subprocess.check_output(
@@ -326,7 +408,7 @@ def upload(path):
         git(
             "commit",
             "-m",
-            "Add PIB headline graphic"
+            "Create original news thumbnail"
         )
 
     git("push")
@@ -340,23 +422,29 @@ def upload(path):
         f"{repo}/{commit}/{path}"
     )
 
-    for _ in range(4):
+    for attempt in range(4):
 
         try:
 
             if get(url).startswith(b"\x89PNG"):
+
+                print("Thumbnail uploaded")
+
                 return url
 
         except requests.RequestException:
+
             pass
 
         time.sleep(5)
 
     raise RuntimeError(
-        "Poster unavailable. Check public "
-        "repository and git push."
+        "Thumbnail unavailable. "
+        "Check repository visibility and permissions."
     )
 
+
+# Main publishing system
 
 def main():
 
@@ -378,8 +466,7 @@ def main():
     if not r.ok:
 
         raise RuntimeError(
-            f"OAuth {r.status_code}: "
-            "check REFRESH_TOKEN"
+            f"OAuth error: {r.status_code}"
         )
 
     auth = {
@@ -395,8 +482,6 @@ def main():
         + env("BLOG_ID")
         + "/posts"
     )
-
-    # Check recent Blogger posts
 
     r = requests.get(
         api,
@@ -427,15 +512,13 @@ def main():
         )
     )
 
-    # Maximum one post per Indian clock hour
-
     if slot in history:
 
-        print(
-            "SKIP: already published this hour"
-        )
+        print("SKIP: News already published this hour")
 
         return
+
+    # Check Blogger directly for duplicates
 
     for post in recent:
 
@@ -461,7 +544,7 @@ def main():
             if old_slot == slot:
 
                 print(
-                    "SKIP: already on Blogger",
+                    "SKIP: Already published",
                     post.get("url")
                 )
 
@@ -478,9 +561,12 @@ def main():
             in p.get("content", "")
             for p in recent
         ):
+
+            print("Duplicate release:", pid)
+
             continue
 
-        print("Checking PIB release:", pid)
+        print("Checking release:", pid)
 
         try:
 
@@ -491,26 +577,25 @@ def main():
             ValueError
         ) as ex:
 
-            print(pid, ex)
+            print("Article error:", pid, ex)
+
+            time.sleep(2)
 
             continue
 
         if not item:
 
-            print(
-                "Skip old, restricted or "
-                "unsupported release",
-                pid
-            )
+            time.sleep(1)
 
             continue
 
         title, dt, url, parts, photo = item
 
         if title in history or any(
-            p["title"] == title
+            p.get("title") == title
             for p in recent
         ):
+
             continue
 
         print("Selected News:", title)
@@ -535,6 +620,7 @@ def main():
                             "Content-Type", ""
                         ).startswith("image/")
                     ):
+
                         photo = ""
 
             except requests.RequestException:
@@ -547,54 +633,90 @@ def main():
             else "ग्राफिक: भावी भारत न्यूज़"
         )
 
-        if not photo:
+        if photo:
 
-            print(
-                "Creating original Hindi thumbnail"
-            )
+            image = photo
 
-        image = photo or upload(
-            poster(pid, title, cat)
-        )
+        else:
+
+            print("Creating Hindi Thumbnail...")
+
+            try:
+
+                image_path = poster(
+                    pid, title, cat
+                )
+
+            except ValueError as error:
+
+                print("Poster skipped:", error)
+
+                continue
+
+            image = upload(image_path)
 
         content = (
-            f'<div class="separator">'
+            f'<div class="separator" '
+            f'style="text-align:center;">'
             f'<img src="{e(image)}" '
             f'alt="{e(title)}" '
-            f'style="width:100%;height:auto"/>'
+            f'title="{e(title)}" '
+            f'style="width:100%;height:auto;'
+            f'border-radius:8px;"/>'
             f'</div>'
 
-            f'<small>{credit}</small>'
+            f'<p style="font-size:12px;color:#777;">'
+            f'{credit}</p>'
 
             f'<p><strong>'
             f'भावी भारत न्यूज़ | '
             f'स्रोत: प्रेस सूचना ब्यूरो (PIB)'
             f'</strong></p>'
 
-            f'<p>मूल विज्ञप्ति • '
+            f'<p style="font-size:13px;color:#666;">'
+            f'मूल विज्ञप्ति • '
             f'{dt:%d-%m-%Y %H:%M} IST</p>'
 
             + "".join(
-                f"<p>{e(x)}</p>"
+                f'<p style="font-size:17px;'
+                f'line-height:1.8;'
+                f'margin-bottom:16px;">'
+                f'{e(x)}</p>'
                 for x in parts
             )
 
-            + f'<hr/><p>स्रोत: '
+            + f'<hr/>'
+            f'<div style="background:#f5f5f5;'
+            f'padding:14px;'
+            f'border-left:4px solid #b21832;">'
+
+            f'<strong>मूल समाचार स्रोत</strong>'
+
+            f'<p>प्रेस सूचना ब्यूरो (PIB), '
+            f'भारत सरकार।</p>'
+
             f'<a href="{e(url)}" '
+            f'target="_blank" '
             f'rel="nofollow noopener">'
-            f'PIB, भारत सरकार | '
-            f'मूल विज्ञप्ति {pid}'
-            f'</a></p>'
+            f'मूल प्रेस विज्ञप्ति देखें'
+            f'</a>'
+
+            f'<p style="font-size:12px;color:#666;">'
+            f'प्रेस विज्ञप्ति संख्या: {pid}'
+            f'</p></div>'
         )
 
+        labels = list(dict.fromkeys([
+            "featured",
+            "भारत",
+            cat
+        ]))
+
         payload = {
+            "kind": "blogger#post",
             "title": title,
             "content": content,
-            "labels": [
-                "featured",
-                "भारत",
-                cat
-            ],
+            "labels": labels,
             "customMetaData": parts[0][:150]
         }
 
@@ -626,8 +748,7 @@ def main():
         ):
 
             raise RuntimeError(
-                "Publication not confirmed. "
-                "Check Blogger posts."
+                "Publication not confirmed"
             )
 
         history.extend([
@@ -654,7 +775,7 @@ def main():
         return
 
     raise RuntimeError(
-        "NO POST: no eligible new Hindi "
+        "NO POST: No eligible new Hindi "
         "release in last 12 hours"
     )
 
