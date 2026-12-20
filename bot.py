@@ -197,25 +197,41 @@ def extract_article_content(article_url, is_govt):
     return title, [snippet]
 
 def build_post_html(title, data_uri_img, content_list, link, source_name, is_govt, labels):
+    lt = chr(60)
+    gt = chr(62)
     tags_line = ", ".join(labels)
-    img_block = d("PGRpdiBzdHlsZT0idGV4dC1hbGlnbjpjZW50ZXI7IG1hcmdpbi1ib3R0b206MjBweDsiPjxpbWcgc3JjPSJ7SU1HfSIgYWx0PSJ7VElUfSIgc3R5bGU9Im1heC13aWR0aDoxMDAlOyBoZWlnaHQ6YXV0bzsgYm9yZGVyLXJhZGl1czo4cHg7IiAvPjwvZGl2Pg==")
-    first_p = d("PHAgc3R5bGU9ImZvbnQtc2l6ZToxN3B4OyBsaW5lLWhlaWdodDoxLjg7IGNvbG9yOiMyMjI7IG1hcmdpbi1ib3R0b206MThweDsiPjxzdHJvbmcgc3R5bGU9ImNvbG9yOiM4QzAxMEU7Ij7gpK3gpL7gpLXgpYAg4KSt4KS+4KSw4KSkIOCkqOCljeCkr+ClguCknDo8L3N0cm9uZz4ge1BBUkF9PC9wPg==")
-    other_p = d("PHAgc3R5bGU9ImZvbnQtc2l6ZToxN3B4OyBsaW5lLWhlaWdodDoxLjg7IGNvbG9yOiMyMjI7IG1hcmdpbi1ib3R0b206MThweDsiPntQQVJBfTwvcD4=")
-
-    govt_footer = d("PGRpdiBzdHlsZT0iYmFja2dyb3VuZDojZjhmOWZhOyBib3JkZXItbGVmdDo0cHggc29saWQgIzhDMDEwRTsgcGFkZGluZzoxNHB4OyBtYXJnaW4tdG9wOjIwcHg7IGZvbnQtc2l6ZToxNHB4OyI+PHAgc3R5bGU9Im1hcmdpbjowIDAgNnB4IDA7Ij48c3Ryb25nPuCkhuCkp+Ckv+CkleClgeCkvuCksOCkv+CklSDgpLjgpY3gpLDgpYvgpKQgKE9mZmljaWFsIFNvdXJjZSk6PC9zdHJvbmc+IDxhIGhyZWY9IntVUkx9IiB0YXJnZXQ9Il9ibGFuayIgcmVsPSJub2ZvbGxvdyBub29wZW5lciI+4KSq4KWN4KSw4KWH4KS4IOCkuOClguCkmuCkqOCkviDgpKzgpY3gpK/gpYLgpLDgpYsgKFBJQiksIOCkreCkvuCksOCkpCDgpLjgpLDgpJXgpL7gpLA8L2E+PC9wPjxwIHN0eWxlPSJtYXJnaW46MDsgZm9udC1zaXplOjEycHg7IGNvbG9yOiM2NjY7Ij5UYWdzOiB7VEFHU308L3A+PC9kaXY+")
-    priv_footer = d("PGRpdiBzdHlsZT0iYmFja2dyb3VuZDojZjhmOWZhOyBib3JkZXItbGVmdDo0cHggc29saWQgIzhDMDEwRTsgcGFkZGluZzoxNXB4OyBtYXJnaW4tdG9wOjIwcHg7Ij48cCBzdHlsZT0ibWFyZ2luOjAgMCAxMHB4IDA7IGZvbnQtc2l6ZToxNXB4OyI+PHN0cm9uZz7gpKrgpYLgpLDgpYAg4KSW4KSs4KSwIOCkquCkouCkvuCkqOClhyDgpJXgpYcg4KSy4KS/4KSPIOCkruClguCksiDgpLXgpYflrK3gpLjgpL7gpIfgpJ/gpYflrK3gpLAg4KSf4KS+4KSP4KSCOjwvc3Ryb25nPjwvcD48YSBocmVmPSJ7VVJMfSIgdGFyZ2V0PSJfYmxhbmsiIHJlbD0ibm9mb2xsb3cgbm9vcGVuZXIiIHN0eWxlPSJkaXNwbGF5OmlubGluZS1ibG9jazsgYmFja2dyb3VuZDojOEMwMTBFOyBjb2xvcjojZmZmOyBwYWRkaW5nOjEwcHggMThweDsgdGV4dC1kZWNvcmF0aW9uOm5vbmU7IGJvcmRlci1yYWRpdXM6NXB4OyBmb250LXdlaWdodDpib2xkOyI+e1NSQ30g4KSq4KSwg4KSq4KWC4KSw4KS+IOCksuClh+CkluClieCkrOClieCksCDgpKrgpKLgpLzgKSo94KWH4KSCPC9hPjxwIHN0eWxlPSJtYXJnaW46MTJweCAwIDAgMDsgZm9udC1zaXplOjEycHg7IGNvbG9yOiM2NjY7Ij48ZW0+4KSo4KWL4KSfOiDgpK/gpLkg4KSP4KSV4KWMgOCkuOCkruCkvuCkmuCkvuCksCDgpLjgpL7gpLDgpL7gpILgpLYg4KS54KWI4KWkIOCkruClguCksuClieCksCDgpLDgpL/gpKrgpYvgpLDgpY3gpJ/gpYfgpJ8g4KSV4KWHIOCkuOCkreClgCDgpIXgpKfgpL/gpJXgpL7gpLAg4KS7U1JDfSDgpJXgpYcg4KSq4KS+4KS4IOCkuOClgeCksOCkleCljeCkt+Ckv+CkpCDgpLngpYjgpIIuIFRhZ3M6IHtUQUdTfTwvZW0+PC9wPjwvZGl2Pg==")
-
-    parts = [img_block.replace("{IMG}", data_uri_img).replace("{TIT}", title)]
+    
+    parts = [
+        f'{lt}div style="text-align:center; margin-bottom:20px;"{gt}',
+        f'{lt}img src="{data_uri_img}" alt="{title}" title="{title}" style="max-width:100%; height:auto; border-radius:8px;" /{gt}',
+        f'{lt}/div{gt}'
+    ]
+    
     for idx, para in enumerate(content_list):
         if idx == 0:
-            parts.append(first_p.replace("{PARA}", para))
+            parts.append(
+                f'{lt}p style="font-size:17px; line-height:1.8; color:#222; margin-bottom:18px;"{gt}'
+                f'{lt}strong style="color:#8C010E;"{gt}भावी भारत न्यूज़:{lt}/strong{gt} {para}{lt}/p{gt}'
+            )
         else:
-            parts.append(other_p.replace("{PARA}", para))
+            parts.append(
+                f'{lt}p style="font-size:17px; line-height:1.8; color:#222; margin-bottom:18px;"{gt}{para}{lt}/p{gt}'
+            )
 
     if is_govt:
-        parts.append(govt_footer.replace("{URL}", link).replace("{TAGS}", tags_line))
+        parts.append(
+            f'{lt}div style="background:#f8f9fa; border-left:4px solid #8C010E; padding:14px; margin-top:20px; font-size:14px;"{gt}'
+            f'{lt}p style="margin:0 0 6px 0;"{gt}{lt}strong{gt}आधिकारिक स्रोत (Official Source):{lt}/strong{gt} '
+            f'{lt}a href="{link}" target="_blank" rel="nofollow noopener"{gt}प्रेस सूचना ब्यूरो (PIB), भारत सरकार{lt}/a{gt}{lt}/p{gt}'
+            f'{lt}p style="margin:0; font-size:12px; color:#666;"{gt}Tags: {tags_line}{lt}/p{gt}{lt}/div{gt}'
+        )
     else:
-        parts.append(priv_footer.replace("{URL}", link).replace("{SRC}", source_name).replace("{TAGS}", tags_line))
+        parts.append(
+            f'{lt}div style="background:#f8f9fa; border-left:4px solid #8C010E; padding:15px; margin-top:20px;"{gt}'
+            f'{lt}p style="margin:0 0 10px 0; font-size:15px;"{gt}{lt}strong{gt}पूरी खबर पढ़ने के लिए मूल वेबसाइट पर जाएं:{lt}/strong{gt}{lt}/p{gt}'
+            f'{lt}a href="{link}" target="_blank" rel="nofollow noopener" style="display:inline-block; background:#8C010E; color:#fff; padding:10px 18px; text-decoration:none; border-radius:5px; font-weight:bold;"{gt}{source_name} पर पूरा लेख पढ़ें{lt}/a{gt}'
+            f'{lt}p style="margin:12px 0 0 0; font-size:12px; color:#666;"{gt}{lt}em{gt}नोट: यह एक समाचार सारांश है। मूल रिपोर्ट के सभी अधिकार {source_name} के पास सुरक्षित हैं। Tags: {tags_line}{lt}/em{gt}{lt}/p{gt}{lt}/div{gt}'
+        )
     return "\n".join(parts)
 
 def publish_to_blogger(token, title, html_content, labels, meta_desc):
