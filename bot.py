@@ -13,7 +13,6 @@ from PIL import Image, ImageDraw, ImageFont
 def d(b64_str):
     return base64.b64decode(b64_str).decode("utf-8")
 
-# 100% Copyright-Free Govt Press Releases (PIB Hindi) prioritized first
 NEWS_SOURCES = [
     (d("aHR0cHM6Ly9waWIuZ292LmluL2FsbFJlbGVhc2UuaHRtbD9yZWdpZD0zJmxhbmc9Mg=="), "PIB India (भारत सरकार)", True),
     (d("aHR0cHM6Ly9waWIuZ292LmluL2luZGV4ZC5hc3B4P3JlZ2lkPTMmbGFuZz0y"), "PIB India (भारत सरकार)", True)
@@ -75,7 +74,7 @@ def detect_theme_labels(title, body):
         "बीकानेर": ["बीकानेर", "घड़साना", "खाजूवाला", "नोखा", "लूणकरणसर"],
         "सेना": ["सेना", "आर्मी", "वायुसेना", "नौसेना", "रक्षा", "राजनाथ", "बॉर्डर", "बीएसएफ"],
         "किसान": ["किसान", "खेती", "फसल", "एमएसपी", "कृषि", "सिंचाई"],
-        "राजनीति": ["मुख्यमंत्री", "प्रधानमंत्री", "मोदी", "मंत्रिमंडल", "कैबिनेट", "संसद"],
+        "राजनीति": ["मुख्यमंत्री", "प्रधानमंत्री", "मोदी", "राहुल", "योगी", "भजनलाल", "भाजपा", "कांग्रेस", "चुनाव", "संसद"],
         "रोजगार": ["भर्ती", "नौकरी", "वैकेंसी", "रोजगार", "कौशल"],
         "शिक्षा": ["स्कूल", "कॉलेज", "छात्र", "परीक्षा", "शिक्षा", "यूनिवर्सिटी"],
         "स्वास्थ्य": ["अस्पताल", "डॉक्टर", "स्वास्थ्य", "बीमारी", "इलाज", "मेडिकल"],
@@ -147,18 +146,19 @@ def get_pib_links(section_url):
         href = a["href"].strip()
         txt = a.get_text(" ", strip=True)
         full_url = urljoin(section_url, href)
-        if len(txt) > 15 and re.search(LANG_PATTERN, txt):
+        if len(txt) > 12 and re.search(LANG_PATTERN, txt):
             if "PressReleasePage.aspx" in full_url or "PRID=" in full_url:
                 if full_url not in links:
-                    links.append(full_url)
+                    links.append((full_url, txt))
     return links[:20]
 
-def extract_pib_content(article_url):
+def extract_pib_content(article_url, link_title):
     res = requests.get(article_url, headers=HEADERS, timeout=20)
     if res.status_code != 200:
         return "", []
     soup = BeautifulSoup(res.text, "html.parser")
-    title = ""
+    
+    title = link_title.strip()
     for tag_name in ["h2", "h1", "h3"]:
         h = soup.find(tag_name)
         if h and len(h.get_text(strip=True)) > 15 and re.search(LANG_PATTERN, h.get_text(strip=True)):
@@ -166,11 +166,14 @@ def extract_pib_content(article_url):
             break
 
     paragraphs = []
-    for p in soup.find_all("p"):
-        txt = p.get_text(" ", strip=True)
-        if len(txt) > 50 and re.search(LANG_PATTERN, txt):
-            if txt not in paragraphs:
-                paragraphs.append(txt)
+    for block in soup.find_all(["p", "div"]):
+        if block.name == "div" and block.find(["p", "div"]):
+            continue
+        txt = block.get_text(" ", strip=True)
+        if len(txt) > 60 and re.search(LANG_PATTERN, txt):
+            if "प्रेस सूचना ब्यूरो" not in txt and "कार्यालय" not in txt[:30]:
+                if txt not in paragraphs:
+                    paragraphs.append(txt)
 
     return title, paragraphs[:7]
 
@@ -202,13 +205,13 @@ def main():
             break
         print(f"Scanning: {source_name}")
         try:
-            article_links = get_pib_links(section_url)
-            print(f"Found {len(article_links)} official releases")
-            for link in article_links:
+            article_items = get_pib_links(section_url)
+            print(f"Found {len(article_items)} official releases")
+            for link, link_title in article_items:
                 if link in history:
                     continue
-                title, content_list = extract_pib_content(link)
-                if not title or len(content_list) < 2 or title in history:
+                title, content_list = extract_pib_content(link, link_title)
+                if not title or len(content_list) < 1 or title in history:
                     continue
 
                 labels = detect_theme_labels(title, " ".join(content_list))
