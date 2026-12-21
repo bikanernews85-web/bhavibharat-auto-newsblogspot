@@ -38,6 +38,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           python bot.py
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Save Thumbnails, History and Keepalive
         if: always()
