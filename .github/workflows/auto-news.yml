@@ -36,24 +36,22 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python bot.py
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Save Thumbnails, History and Keepalive
+      - name: Save History and Keepalive
         if: always()
         run: |
-          date -u > keepalive.txt
           git config user.name "Bhavi Bharat News Bot"
           git config user.email "bhavibharat-bot@https://github.com"
+          git pull --rebase origin main
+          date -u > keepalive.txt
           git add keepalive.txt
-          if [ -d thumbs ]; then
-            git add thumbs/
-          fi
           if [ -f posted_urls.json ]; then
             git add posted_urls.json
           fi
           if ! git diff --staged --quiet; then
-            git commit -m "Auto update news, thumbnails and keepalive"
+            git commit -m "Hourly auto news update and keepalive"
             git push
           fi
