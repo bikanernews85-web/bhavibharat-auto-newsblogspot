@@ -45,7 +45,6 @@ jobs:
         run: |
           git config user.name "Bhavi Bharat News Bot"
           git config user.email "bhavibharat-bot@https://github.com"
-          git pull --rebase origin main
           date -u > keepalive.txt
           git add keepalive.txt
           if [ -f posted_urls.json ]; then
@@ -53,5 +52,6 @@ jobs:
           fi
           if ! git diff --staged --quiet; then
             git commit -m "Hourly auto news update and keepalive"
+            git pull --rebase origin main
             git push
           fi
